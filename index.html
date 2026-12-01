@@ -161,7 +161,7 @@ function drawBoxes(c,ps,w,hi){
     c.lineWidth=lw;c.strokeStyle=col;c.strokeRect(x,y,bw,bh);
     const t=(hi!==-1||frozen?'['+(i+1)+'] ':'')+p.class+' '+pct(p.score);
     c.font='bold '+fs+'px "Times New Roman", serif';const tw=c.measureText(t).width+10;
-    const ty=y>fs+6?y-fs-6:y;c.fillStyle=col;c.fillRect(x,ty,tw,fs+6);c.fillStyle='#000';c.fillText(t,x+5,ty+fs);
+    const ty=y>fs+6?y-fs-6:y,lx=Math.max(0,Math.min(x,c.canvas.width-tw));c.fillStyle=col;c.fillRect(lx,ty,tw,fs+6);c.fillStyle='#000';c.fillText(t,lx+5,ty+fs);
   });
 }
 async function freezeAndDetect(src,w,h){
