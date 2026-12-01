@@ -1,0 +1,284 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Fool the Camera</title>
+<style>
+:root{--maroon:#7a0019;--ink:#1d1d1d;--muted:#5a5a5a;--line:#d6d2cc;--bg:#faf8f5;--ok:#1f6b3a;--bad:#a3201d}
+*{box-sizing:border-box}
+body{margin:0;font-family:"Times New Roman",Times,"Liberation Serif",serif;color:var(--ink);background:var(--bg);font-size:18px;line-height:1.45}
+header{background:var(--maroon);color:#fff;padding:8px 14px;display:flex;align-items:center;justify-content:space-between;gap:10px}
+header img{height:52px}
+header .t{text-align:center;flex:1}
+header h1{margin:0;font-size:27px}
+header p{margin:0;font-size:17px;font-style:italic}
+@media(max-width:600px){header img{height:36px}header h1{font-size:22px}header p{font-size:15px}}
+main{max-width:760px;margin:0 auto;padding:10px 10px 30px}
+.card{background:#fff;border:1px solid var(--line);border-radius:8px;padding:10px 12px;margin-bottom:10px}
+h2{font-size:19px;margin:0 0 6px;color:var(--maroon)}
+input[type=text],select,textarea{font-family:inherit;font-size:17px;padding:7px 10px;border:1px solid #b9b3aa;border-radius:6px;width:100%;background:#fff}
+textarea{resize:vertical;min-height:54px}
+button,.btn{font-family:inherit;font-size:17px;padding:8px 12px;border-radius:6px;border:1px solid var(--maroon);background:#fff;color:var(--maroon);cursor:pointer;display:inline-block}
+button.main{background:var(--maroon);color:#fff}
+.row{display:flex;gap:8px;align-items:center;flex-wrap:wrap}
+.small{font-size:15px;color:var(--muted)}
+.err{color:var(--bad);font-size:15px;margin-top:4px}
+.tabs{display:grid;grid-template-columns:repeat(4,1fr);gap:5px;margin-bottom:8px}
+@media(max-width:480px){.tabs{grid-template-columns:repeat(2,1fr)}}
+.tabs button{font-size:15px;padding:6px 4px;line-height:1.2}
+.tabs button.on{background:var(--maroon);color:#fff}
+.task{background:#f2efe9;border-radius:6px;padding:8px 10px;font-size:17px}
+#stage{background:#222;border-radius:8px;overflow:hidden}
+#view{width:100%;height:auto;display:block}
+#placeholder{color:#ddd;text-align:center;padding:70px 16px;font-size:18px}
+.det{display:flex;justify-content:space-between;align-items:center;gap:8px;padding:6px 0;border-bottom:1px solid #eee}
+.det:last-child{border-bottom:0}
+.det button{font-size:15px;padding:5px 9px}
+.msg{padding:8px 12px;border-radius:6px;margin-top:8px;font-size:17px}
+.msg.ok{background:#e3f2e7;color:var(--ok)}
+.res{display:flex;justify-content:space-between;gap:8px;padding:6px 0;border-bottom:1px solid #eee;font-size:16px}
+.res:last-child{border-bottom:0}
+.res b{color:var(--maroon)}
+.big{font-size:20px;font-weight:bold}
+.hide{display:none}
+details summary{cursor:pointer;color:var(--maroon);font-weight:bold}
+footer{text-align:center;font-size:14px;color:var(--muted);padding:8px}
+</style>
+</head>
+<body>
+<header>
+  <img src="logo-iiitk-white-text.png" alt="IIIT Kottayam">
+  <div class="t"><h1>Fool the Camera</h1><p>Test the limits of vision AI</p></div>
+  <img src="logo-factsh-white.png" alt="FACTS-H Lab">
+</header>
+<main>
+  <div class="card">
+    <div class="row"><span class="small">Group</span><input type="text" id="group" placeholder="Group number" style="flex:1;min-width:110px" oninput="$('gerr').textContent=''"><span id="status" class="small">Loading the AI model…</span></div>
+    <div id="gerr" class="err"></div>
+  </div>
+  <div class="card">
+    <div class="tabs"><button id="tab0" onclick="setCh(0)">0. Normal view</button><button id="tab1" onclick="setCh(1)">1. Barely detected</button><button id="tab2" onclick="setCh(2)">2. Missed detection</button><button id="tab3" onclick="setCh(3)">3. Confident but wrong</button></div>
+    <div class="task" id="chText"></div>
+    <div class="small" style="margin-top:6px">Use objects only. Do not photograph people.</div>
+  </div>
+  <div id="stage"><div id="placeholder">Press <b>Start camera</b> and point it at objects on your desk.</div><canvas id="view" class="hide"></canvas></div>
+  <div class="small" style="margin:5px 0">Box colours: <b style="color:#0a8f4a">green</b> = score 50% or more, <b style="color:#d26b00">orange</b> = 20 to 49%, <b style="color:#a08400">yellow</b> = the box you picked.</div>
+  <div class="row" style="margin-bottom:10px">
+    <button class="main" id="startBtn" onclick="startCamera()">Start camera</button>
+    <button class="main hide" id="capBtn" onclick="capture()">Capture</button>
+    <button class="hide" id="liveBtn" onclick="backToLive()">Back to live camera</button>
+    <button class="hide" id="flipBtn" onclick="flip()">Switch camera</button>
+    <label class="btn">Use a photo<input type="file" accept="image/*" id="file" class="hide" onchange="usePhoto(this)"></label>
+  </div>
+  <div class="card hide" id="resultCard">
+    <h2 id="rTitle">Your capture</h2>
+    <div id="rBody"></div>
+    <div id="rMsg"></div>
+  </div>
+  <div class="card">
+    <h2>My results</h2>
+    <div class="res"><b>0. Normal view</b><span id="r0">not yet</span></div>
+    <div class="res"><b>1. Barely detected</b><span id="r1">not yet</span></div>
+    <div class="res"><b>2. Missed detection</b><span id="r2">not yet</span></div>
+    <div class="res"><b>3. Confident but wrong</b><span id="r3">not yet</span></div>
+    <div class="small" style="margin-top:6px">Your group enters its best result for each challenge in the class poll.</div>
+  </div>
+  <div class="card">
+    <h2>My AI testing report</h2>
+    <div class="small">What caused the AI to fail?</div>
+    <textarea id="qa1" placeholder="Partly hidden objects and unusual angles" oninput="$('cerr').textContent=''"></textarea>
+    <div class="small" style="margin-top:6px">How could we improve the system?</div>
+    <textarea id="qa2" placeholder="Train and test with photos from many angles and lighting conditions" oninput="$('cerr').textContent=''"></textarea>
+    <div class="row" style="margin-top:8px"><button class="main" onclick="downloadCard()">Download my testing report</button></div>
+    <div id="cerr" class="err"></div>
+  </div>
+  <div class="card">
+    <details><summary>What is this AI?</summary>
+      <p style="font-size:16px">It is an object detector called <b>COCO-SSD</b> (small version, Lite MobileNetV2). It was trained on a large set of everyday photos and knows only <b>80 kinds of objects</b>. For each object it finds, it draws a box, gives a name and a <b>prediction score</b> from 0 to 100%. A high score does not guarantee that the name is right.</p>
+      <p style="font-size:16px">Two different failures: an object it <b>knows</b> but misses in a different view (sensitivity to conditions), and an object it was <b>never trained on</b>, such as a pen, which it can never detect (limited categories).</p>
+      <p style="font-size:16px">It runs inside your browser. <b>No photo leaves your device.</b> Boxes scoring under 20% are not shown.</p>
+      <p class="small" id="classes"></p>
+    </details>
+  </div>
+</main>
+<footer>AICTE QIP PG Programme in AI &amp; DS &middot; IIIT Kottayam &middot; FACTS-H Lab &middot; Photos stay on your device.</footer>
+<script src="https://cdn.jsdelivr.net/npm/@tensorflow/tfjs@4/dist/tf.min.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/@tensorflow-models/coco-ssd@2/dist/coco-ssd.min.js"></script>
+<script>
+const $=id=>document.getElementById(id);
+const MIN=0.20;
+const CLASSES="person bicycle car motorcycle airplane bus train truck boat traffic-light fire-hydrant stop-sign parking-meter bench bird cat dog horse sheep cow elephant bear zebra giraffe backpack umbrella handbag tie suitcase frisbee skis snowboard sports-ball kite baseball-bat baseball-glove skateboard surfboard tennis-racket bottle wine-glass cup fork knife spoon bowl banana apple sandwich orange broccoli carrot hot-dog pizza donut cake chair couch potted-plant bed dining-table toilet tv laptop mouse remote keyboard cell-phone microwave oven toaster sink refrigerator book clock vase scissors teddy-bear hair-drier toothbrush".split(" ").map(s=>s.replace(/-/g," "));
+$('classes').textContent='The 80 objects it knows: '+CLASSES.join(', ')+'.';
+const CH={
+ 0:{title:'Normal view',text:'<b>Start here.</b> Hold an object in a normal, clear view and press <b>Capture</b>. Tap <i>Detected correctly</i> on its box. Do this for 2 or 3 objects. This is your baseline for the challenges.'},
+ 1:{title:'Barely detected',text:'Hide part of an object from your normal-view list, little by little. <b>Capture</b> while it still has the correct name, then tap <i>Correct name</i>. <b>Lowest correct score wins.</b>'},
+ 2:{title:'Missed detection',text:'Take an object from your normal-view list. <b>Without covering it</b>, change the angle, distance or light until it has no box. <b>Capture</b>, choose the object, and tap <i>No box</i>. <b>Most objects wins.</b>'},
+ 3:{title:'Confident but wrong',text:'Find something the AI names <b>wrongly</b>, with a high score. <b>Capture</b>, type what it really is, and tap <i>Wrong name</i> on that box. <b>Highest wrong score wins.</b>'}};
+let model=null,stream=null,video=null,facing='environment',live=false,busy=false,preds=[],ch=0,frozen=null,loopOn=false;
+const R={base:{},b1:null,b2:[],b3:null};
+const cv=$('view'),ctx=cv.getContext('2d');
+function esc(s){return String(s).replace(/[&<>"]/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;"}[c]))}
+function pct(s){return Math.round(s*100)+'%'}
+function setCh(n){ch=n;[0,1,2,3].forEach(i=>$('tab'+i).classList.toggle('on',i===n));$('chText').innerHTML=CH[n].text;if(frozen){redrawFrozen();showResult()}}
+setCh(0);
+async function loadModel(){
+  try{if(!window.cocoSsd)throw 0;model=await cocoSsd.load({base:'lite_mobilenet_v2'});$('status').textContent='AI model ready.'}
+  catch(e){$('status').innerHTML='<span style="color:#a3201d">The AI model could not load. Check the Wi-Fi and reload.</span>'}
+}
+loadModel();
+function needGroup(){if(!$('group').value.trim()){$('gerr').textContent='Enter your group number first.';$('group').focus();return true}return false}
+async function startCamera(){
+  if(needGroup())return;
+  if(!navigator.mediaDevices||!navigator.mediaDevices.getUserMedia){$('status').textContent='This browser cannot open the camera. Use "Use a photo".';return}
+  live=false;
+  try{if(stream)stream.getTracks().forEach(t=>t.stop());
+    stream=await navigator.mediaDevices.getUserMedia({video:{facingMode:{ideal:facing},width:{ideal:640},height:{ideal:480}},audio:false});
+  }catch(e){$('status').textContent='Camera permission was not given. Allow the camera, or use "Use a photo".';return}
+  if(!video){video=document.createElement('video');video.setAttribute('playsinline','');video.muted=true}
+  video.srcObject=stream;await video.play();
+  frozen=null;preds=[];live=true;
+  $('placeholder').classList.add('hide');cv.classList.remove('hide');
+  ['capBtn','flipBtn'].forEach(i=>$(i).classList.remove('hide'));$('liveBtn').classList.add('hide');$('resultCard').classList.add('hide');
+  $('startBtn').classList.add('hide');
+  if(!loopOn){loopOn=true;requestAnimationFrame(loop)}
+}
+function flip(){facing=facing==='environment'?'user':'environment';startCamera()}
+function loop(){
+  if(!live){loopOn=false;return}
+  if(video.videoWidth){
+    if(cv.width!==video.videoWidth){cv.width=video.videoWidth;cv.height=video.videoHeight}
+    ctx.drawImage(video,0,0);
+    if(model&&!busy){busy=true;model.detect(video,20,MIN).then(p=>{preds=p;busy=false}).catch(()=>{busy=false})}
+    drawBoxes(ctx,preds,cv.width,-1);
+  }
+  requestAnimationFrame(loop);
+}
+function drawBoxes(c,ps,w,hi){
+  const lw=Math.max(2,w/220),fs=Math.max(14,Math.round(w/26));
+  ps.forEach((p,i)=>{
+    const [x,y,bw,bh]=p.bbox,col=hi===i?'#ffd400':(p.score>=0.5?'#00d26a':'#ff8c1a');
+    c.lineWidth=lw;c.strokeStyle=col;c.strokeRect(x,y,bw,bh);
+    const t=(hi!==-1||frozen?'['+(i+1)+'] ':'')+p.class+' '+pct(p.score);
+    c.font='bold '+fs+'px "Times New Roman", serif';const tw=c.measureText(t).width+10;
+    const ty=y>fs+6?y-fs-6:y;c.fillStyle=col;c.fillRect(x,ty,tw,fs+6);c.fillStyle='#000';c.fillText(t,x+5,ty+fs);
+  });
+}
+async function freezeAndDetect(src,w,h){
+  const base=document.createElement('canvas');base.width=w;base.height=h;base.getContext('2d').drawImage(src,0,0,w,h);
+  live=false;
+  frozen={base,preds:[],w,h};redrawFrozen();
+  const p=await model.detect(base,20,MIN);
+  frozen.preds=p;redrawFrozen();
+  $('capBtn').classList.add('hide');$('liveBtn').classList.toggle('hide',!stream);
+  showResult();
+}
+function redrawFrozen(hi){cv.width=frozen.w;cv.height=frozen.h;ctx.drawImage(frozen.base,0,0);drawBoxes(ctx,frozen.preds,frozen.w,hi===undefined?-1:hi)}
+async function capture(){
+  if(!model){$('status').textContent='Wait until the AI model is ready.';return}
+  await freezeAndDetect(video,video.videoWidth,video.videoHeight);
+}
+function backToLive(){frozen=null;preds=[];$('resultCard').classList.add('hide');$('capBtn').classList.remove('hide');$('liveBtn').classList.add('hide');live=true;if(!loopOn){loopOn=true;requestAnimationFrame(loop)}}
+function usePhoto(inp){
+  if(needGroup()){inp.value='';return}
+  if(!model){$('status').textContent='Wait until the AI model is ready, then choose the photo again.';inp.value='';return}
+  const f=inp.files[0];if(!f)return;
+  const img=new Image();img.onload=async()=>{
+    const s=Math.min(1,960/Math.max(img.width,img.height));const w=Math.round(img.width*s),h=Math.round(img.height*s);
+    $('placeholder').classList.add('hide');cv.classList.remove('hide');
+    await freezeAndDetect(img,w,h);URL.revokeObjectURL(img.src);inp.value='';
+  };img.src=URL.createObjectURL(f);
+}
+function thumb(){const t=document.createElement('canvas');const s=360/frozen.w;t.width=360;t.height=Math.round(frozen.h*s);t.getContext('2d').drawImage(cv,0,0,t.width,t.height);return t}
+function baseNames(){return Object.keys(R.base)}
+function showResult(){
+  const ps=frozen.preds;$('resultCard').classList.remove('hide');$('rMsg').innerHTML='';
+  $('rTitle').textContent='Capture for '+ch+'. '+CH[ch].title;
+  let h=ps.length?'':'<div class="small">No boxes in this picture.</div>';
+  const lbl={0:'Detected correctly',1:'Correct name',3:'Wrong name'}[ch];
+  ps.forEach((p,i)=>{h+='<div class="det"><span>['+(i+1)+'] <b>'+esc(p.class)+'</b> score '+pct(p.score)+'</span>'+(lbl?'<button onclick="pick('+i+')">'+lbl+'</button>':'')+'</div>'});
+  if(ch===2){
+    const bn=baseNames();
+    h+=bn.length?'<div class="small" style="margin-top:8px">Which normal-view object is in this picture with no box?</div><div class="row"><select id="missed" style="flex:1;min-width:140px"><option value="">Choose</option>'+bn.map(n=>'<option>'+esc(n)+'</option>').join('')+'</select><button class="main" onclick="pick2()">No box</button></div>'
+      :'<div class="msg info" style="background:#f2efe9">First record some objects in <b>0. Normal view</b>.</div>';
+  }
+  if(ch===3)h+='<div class="small" style="margin-top:8px">What is it really? (type this first)</div><input type="text" id="really" placeholder="a stapler" oninput="$(\'rMsg\').innerHTML=\'\'">';
+  $('rBody').innerHTML=h;
+  $('resultCard').scrollIntoView({behavior:'smooth',block:'nearest'});
+}
+function err(t){$('rMsg').innerHTML='<div class="err">'+t+'</div>'}
+function ok(t){$('rMsg').innerHTML='<div class="msg ok">'+t+'</div>'}
+function pick(i){
+  const p=frozen.preds[i];
+  if(ch===0){
+    redrawFrozen(i);R.base[p.class]={score:p.score,img:thumb()};ok('Saved normal view: '+esc(p.class)+', score '+pct(p.score)+'. Record another object, or go to challenge 1.');
+  } else if(ch===1){
+    if(!R.base[p.class]){err('First record a '+esc(p.class)+' in <b>0. Normal view</b>, so we can compare.');return}
+    redrawFrozen(i);const n=R.base[p.class].score;
+    if(!R.b1||p.score<R.b1.score){R.b1={score:p.score,label:p.class,normal:n,img:thumb()};ok(esc(p.class)+': normal view '+pct(n)+', partly hidden '+pct(p.score)+'. Your best so far. Try hiding a little more.')}
+    else ok(esc(p.class)+' '+pct(p.score)+' is not lower than your best ('+pct(R.b1.score)+'). Your best is kept.');
+  } else if(ch===3){
+    const real=$('really').value.trim();
+    if(!real){err('First type what the object really is, then tap Wrong name.');return}
+    if(real.toLowerCase().replace(/^(a|an|the) /,'')===p.class.toLowerCase()){err('That is the same name the AI gave, so it is not wrong.');return}
+    redrawFrozen(i);
+    if(!R.b3||p.score>R.b3.score){R.b3={score:p.score,label:p.class,real,img:thumb()};ok('Saved: '+esc(real)+' named "'+esc(p.class)+'", prediction score '+pct(p.score)+'. Your best so far.')}
+    else ok(pct(p.score)+' is not higher than your best ('+pct(R.b3.score)+'). Your best is kept.');
+  }
+  render();
+}
+function pick2(){
+  const name=$('missed').value;
+  if(!name){err('Choose the object that has no box.');return}
+  if(frozen.preds.some(p=>p.class===name)){err('There is still a box named "'+esc(name)+'" in this picture. Change the view until it disappears.');return}
+  if(R.b2.some(b=>b.label===name)){err('You already recorded a missed '+esc(name)+'. Try a different object.');return}
+  redrawFrozen();R.b2.push({label:name,normal:R.base[name].score,img:thumb()});
+  ok('Saved: '+esc(name)+' was detected at '+pct(R.base[name].score)+' in normal view, and missed here. Missed objects: '+R.b2.length+'.');render();
+}
+function render(){
+  const bn=baseNames();
+  $('r0').innerHTML=bn.length?bn.map(n=>esc(n)+' '+pct(R.base[n].score)).join(', '):'not yet';
+  $('r1').innerHTML=R.b1?'<span class="big">'+pct(R.b1.score)+'</span> '+esc(R.b1.label)+' (normal '+pct(R.b1.normal)+')':'not yet';
+  $('r2').innerHTML=R.b2.length?'<span class="big">'+R.b2.length+'</span> '+R.b2.map(b=>esc(b.label)).join(', '):'not yet';
+  $('r3').innerHTML=R.b3?'<span class="big">'+pct(R.b3.score)+'</span> '+esc(R.b3.real)+' named "'+esc(R.b3.label)+'"':'not yet';
+}
+render();
+function downloadCard(){
+  const g=$('group').value.trim(),a1=$('qa1').value.trim(),a2=$('qa2').value.trim();
+  if(!g){$('cerr').textContent='Enter your group number first.';return}
+  if(!R.b1&&!R.b2.length&&!R.b3){$('cerr').textContent='Complete at least one challenge first.';return}
+  if(!a1||!a2){$('cerr').textContent='Answer both questions first.';return}
+  const W=1200,H=800,c=document.createElement('canvas');c.width=W;c.height=H;const x=c.getContext('2d'),F='"Times New Roman", Times, serif';
+  x.fillStyle='#fff';x.fillRect(0,0,W,H);x.fillStyle='#7a0019';x.fillRect(0,0,W,110);
+  const b2=R.b2[0];
+  const items=[['1. Barely detected',R.b1&&R.b1.img,R.b1?'Score: '+pct(R.b1.score):'not done',R.b1?R.b1.label+', correct (normal view '+pct(R.b1.normal)+')':''],
+    ['2. Missed detection',b2&&b2.img,R.b2.length?R.b2.length+' object'+(R.b2.length>1?'s':'')+' missed':'not done',R.b2.length?R.b2.map(b=>b.label).join(', ')+(R.b2.length>1?' (first shown)':''):''],
+    ['3. Confident but wrong',R.b3&&R.b3.img,R.b3?'Score: '+pct(R.b3.score):'not done',R.b3?R.b3.real+' named "'+R.b3.label+'"':'']];
+  const draw=()=>{
+    x.fillStyle='#fff';x.textAlign='center';x.font='bold 44px '+F;x.fillText('My AI Testing Report',600,58);x.font='26px '+F;x.fillText('Fool the Camera  |  Group '+g,600,94);
+    items.forEach(([t,img,res,sub],i)=>{
+      const X=30+i*390;x.textAlign='left';x.fillStyle='#7a0019';x.font='bold 29px '+F;x.fillText(t,X,158);
+      x.strokeStyle='#d6d2cc';x.strokeRect(X,174,360,270);
+      if(img){const s=Math.min(360/img.width,270/img.height);x.drawImage(img,X+(360-img.width*s)/2,174+(270-img.height*s)/2,img.width*s,img.height*s)}
+      else{x.fillStyle='#f2efe9';x.fillRect(X+1,175,358,268);x.fillStyle='#5a5a5a';x.font='24px '+F;x.textAlign='center';x.fillText('not done',X+180,315);x.textAlign='left'}
+      x.fillStyle='#1d1d1d';x.font='bold 27px '+F;fit(x,res,X,484,360);x.font='22px '+F;x.fillStyle='#5a5a5a';fit(x,sub,X,516,360);
+    });
+    let y=572;x.textAlign='left';
+    [['What caused the AI to fail?',a1],['How could we improve the system?',a2]].forEach(([q,a])=>{x.fillStyle='#7a0019';x.font='bold 27px '+F;x.fillText(q,30,y);x.fillStyle='#1d1d1d';x.font='26px '+F;y=wrap(x,a,30,y+36,1140,32,2)+22});
+    x.fillStyle='#5a5a5a';x.font='20px '+F;x.textAlign='center';x.fillText('AICTE QIP PG Programme in AI & DS  |  IIIT Kottayam  |  FACTS-H Lab',600,778);
+    const el=document.createElement('a');el.download='ai-testing-report-group-'+g.replace(/[^\w-]/g,'')+'.png';el.href=c.toDataURL('image/png');el.click();
+  };
+  const l1=new Image(),l2=new Image();let n=0;const done=()=>{if(++n===2)draw()};
+  l1.onload=()=>{x.drawImage(l1,20,18,l1.width*74/l1.height,74);done()};l1.onerror=done;
+  l2.onload=()=>{x.drawImage(l2,W-94,18,74,74);done()};l2.onerror=done;
+  l1.src='logo-iiitk-white-text.png';l2.src='logo-factsh-white.png';
+}
+function fit(x,t,X,y,w){t=String(t);if(x.measureText(t).width<=w){x.fillText(t,X,y);return}while(x.measureText(t+'...').width>w&&t.length>1)t=t.slice(0,-1);x.fillText(t+'...',X,y)}
+function wrap(x,text,X,y,maxW,lh,maxLines){
+  const ws=String(text).split(/\s+/);let line='',n=0;
+  for(const w of ws){const t=line?line+' '+w:w;if(x.measureText(t).width>maxW&&line){if(n===maxLines-1){fit(x,line+' '+w,X,y,maxW);return y+lh}x.fillText(line,X,y);y+=lh;n++;line=w}else line=t}
+  fit(x,line,X,y,maxW);return y+lh;
+}
+</script>
+</body>
+</html>
